@@ -1,0 +1,15 @@
+# Local helper / submission files — kept on disk, not in the public repo
+README-and-DEMO-SCRIPT.md
+README-and-DEMO-SCRIPT.zip
+SAMPLE-REPORT.md
+SUBMIT-STEPS.md
+WRITE-UP-NOTES.md
+
+# OS / media
+.DS_Store
+Thumbs.db
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.avi
