@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DatePe — Profile Photo Analyzer</title>
+<style>
+  :root{
+    --pink:#e6447a; --pink-dark:#c7336a; --ink:#1d1d26; --muted:#6b6b7b;
+    --bg:#fff5f8; --card:#ffffff; --line:#f0dfe6; --good:#1aa06d; --warn:#e0922f; --bad:#d6413f;
+    --shadow:0 10px 30px rgba(230,68,122,.12);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink); background:linear-gradient(180deg,#fff 0%, var(--bg) 100%); min-height:100vh;
+  }
+  header{padding:28px 20px 10px; text-align:center}
+  header h1{margin:0; font-size:26px; letter-spacing:-.02em}
+  header h1 .brand{color:var(--pink)}
+  header p{margin:6px 0 0; color:var(--muted); font-size:14px}
+  .wrap{max-width:960px; margin:0 auto; padding:16px 18px 60px}
+  .tabs{display:flex; gap:8px; justify-content:center; margin:14px 0 18px}
+  .tab{border:1px solid var(--line); background:#fff; color:var(--muted); padding:8px 16px; border-radius:999px; cursor:pointer; font-size:14px; font-weight:600}
+  .tab.active{background:var(--pink); color:#fff; border-color:var(--pink)}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); padding:22px}
+  /* Upload zone */
+  .drop{
+    border:2px dashed #e8c3d3; border-radius:16px; padding:40px 20px; text-align:center;
+    cursor:pointer; transition:.15s; background:#fff;
+  }
+  .drop.drag{border-color:var(--pink); background:#fff0f5}
+  .drop .big{font-size:17px; font-weight:700}
+  .drop .sub{color:var(--muted); font-size:13px; margin-top:6px}
+  .drop .icon{font-size:40px}
+  input[type=file]{display:none}
+  .hint{font-size:12px; color:var(--muted); text-align:center; margin-top:10px}
+  /* Loading */
+  .loading{display:none; text-align:center; padding:30px}
+  .loading.show{display:block}
+  .spinner{width:42px;height:42px;border:4px solid #f3d3df;border-top-color:var(--pink);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 14px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .steps{font-size:13px;color:var(--muted)}
+  /* Result layout */
+  .result{display:none; margin-top:20px}
+  .result.show{display:block}
+  .grid{display:grid; grid-template-columns: 300px 1fr; gap:22px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  .photo-col img{width:100%; border-radius:14px; display:block; border:1px solid var(--line)}
+  .verdict{margin-top:14px; padding:12px 14px; border-radius:12px; font-weight:700; text-align:center}
+  .verdict.good{background:#e7f7f0; color:var(--good)}
+  .verdict.warn{background:#fdf3e4; color:var(--warn)}
+  .verdict.bad{background:#fdeaea; color:var(--bad)}
+  /* Score ring */
+  .score-box{display:flex; align-items:center; gap:18px}
+  .ring{position:relative; width:120px; height:120px; flex:0 0 120px}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .num{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center}
+  .ring .num b{font-size:32px; line-height:1}
+  .ring .num span{font-size:12px; color:var(--muted)}
+  .score-sum h2{margin:0 0 4px; font-size:20px}
+  .score-sum p{margin:0; color:var(--muted); font-size:14px}
+  /* Factor bars */
+  .factors{margin-top:20px}
+  .factors h3,.section h3{font-size:15px; margin:0 0 10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted)}
+  .factor{margin-bottom:12px}
+  .factor .top{display:flex; justify-content:space-between; font-size:14px; margin-bottom:4px}
+  .factor .top .val{color:var(--muted)}
+  .bar{height:8px; background:#f1e6eb; border-radius:999px; overflow:hidden}
+  .bar i{display:block; height:100%; border-radius:999px; background:var(--pink)}
+  .bar i.good{background:var(--good)} .bar i.warn{background:var(--warn)} .bar i.bad{background:var(--bad)}
+  .section{margin-top:22px}
+  ul.clean{margin:0; padding-left:18px}
+  ul.clean li{margin:6px 0; font-size:14px; line-height:1.45}
+  .pill{display:inline-block; font-size:12px; padding:3px 10px; border-radius:999px; margin:3px 4px 0 0; font-weight:600}
+  .pill.flag{background:#fdeaea; color:var(--bad)}
+  .pill.ok{background:#e7f7f0; color:var(--good)}
+  .fair{font-size:12px; color:var(--muted); background:#faf1f5; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:22px}
+  .btn{background:var(--pink); color:#fff; border:none; padding:11px 20px; border-radius:999px; font-weight:700; cursor:pointer; font-size:14px}
+  .btn:hover{background:var(--pink-dark)}
+  .btn.ghost{background:#fff; color:var(--pink); border:1px solid var(--pink)}
+  .row-btns{display:flex; gap:10px; justify-content:center; margin-top:22px; flex-wrap:wrap}
+  /* Bonus / compare */
+  .multi-drop{border:2px dashed #e8c3d3; border-radius:16px; padding:28px; text-align:center; cursor:pointer; background:#fff}
+  .multi-drop.drag{border-color:var(--pink); background:#fff0f5}
+  .ranked{display:flex; flex-direction:column; gap:16px; margin-top:20px}
+  .ranked .item{display:grid; grid-template-columns:72px 90px 1fr; gap:16px; align-items:center; border:1px solid var(--line); border-radius:14px; padding:12px; background:#fff}
+  .ranked .item img{width:72px;height:72px;object-fit:cover;border-radius:10px}
+  .ranked .rank{font-size:26px;font-weight:800;color:var(--pink);text-align:center}
+  .ranked .mini-score{font-weight:800;font-size:20px}
+  .ranked small{color:var(--muted)}
+  .hidden{display:none}
+  footer{text-align:center; color:var(--muted); font-size:12px; padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="brand">DatePe</span> Profile Photo Analyzer</h1>
+  <p>Upload one photo. Get a verdict, a likeability score out of 10, the reasons, and how to improve it.</p>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab active" id="tabSingle">Analyze one photo</button>
+    <button class="tab" id="tabMulti">Compare 3 photos (bonus)</button>
+  </div>
+
+  <!-- ============ SINGLE MODE ============ -->
+  <section id="single">
+    <div class="card" id="uploadCard">
+      <label class="drop" id="drop" for="file">
+        <div class="icon">📷</div>
+        <div class="big">Drag a photo here, or click to choose</div>
+        <div class="sub">One single profile photo · JPG or PNG · stays on your device</div>
+      </label>
+      <input type="file" id="file" accept="image/*" />
+      <div class="hint">Your photo is analyzed locally in your browser. Nothing is uploaded to any server.</div>
+    </div>
+
+    <div class="card loading" id="loading" style="margin-top:16px">
+      <div class="spinner"></div>
+      <div class="steps" id="steps">Loading analysis models…</div>
+    </div>
+
+    <div class="result" id="result">
+      <div class="card">
+        <div class="grid">
+          <div class="photo-col">
+            <img id="preview" alt="your photo" />
+            <div class="verdict" id="verdict"></div>
+            <div id="flags" style="margin-top:10px"></div>
+          </div>
+          <div>
+            <div class="score-box">
+              <div class="ring">
+                <svg width="120" height="120">
+                  <circle cx="60" cy="60" r="52" fill="none" stroke="#f1e6eb" stroke-width="12"/>
+                  <circle id="ringFill" cx="60" cy="60" r="52" fill="none" stroke="#e6447a" stroke-width="12"
+                          stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327"/>
+                </svg>
+                <div class="num"><b id="scoreNum">0</b><span>/ 10</span></div>
+              </div>
+              <div class="score-sum">
+                <h2 id="scoreLabel">Likeability</h2>
+                <p id="scoreOneLine"></p>
+              </div>
+            </div>
+
+            <div class="factors">
+              <h3>What the score is built from</h3>
+              <div id="factorBars"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>Why this score</h3>
+          <ul class="clean" id="reasons"></ul>
+        </div>
+
+        <div class="section">
+          <h3>How to improve it</h3>
+          <ul class="clean" id="improve"></ul>
+        </div>
+
+        <div class="fair" id="fairness"></div>
+
+        <div class="row-btns">
+          <button class="btn" id="copyReport">Copy text report</button>
+          <button class="btn ghost" id="again">Analyze another photo</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MULTI / BONUS MODE ============ -->
+  <section id="multi" class="hidden">
+    <div class="card">
+      <label class="multi-drop" id="mdrop" for="mfile">
+        <div class="icon">🖼️🖼️🖼️</div>
+        <div class="big">Add up to 3 photos of the same person</div>
+        <div class="sub">Each photo is rated out of 10, then ordered most-likeable first</div>
+      </label>
+      <input type="file" id="mfile" accept="image/*" multiple />
+      <div class="hint">Treated as the same user's photos as given. No face recognition, no identity claims.</div>
+    </div>
+    <div class="card loading" id="mloading" style="margin-top:16px">
+      <div class="spinner"></div><div class="steps" id="msteps">Analyzing…</div>
+    </div>
+    <div id="ranked" class="ranked"></div>
+    <div class="row-btns" id="mbtns" style="display:none">
+      <button class="btn ghost" id="magain">Start over</button>
+    </div>
+  </section>
+</div>
+
+<footer>Built for the DatePe Frontend Engineer assignment · analysis runs on-device</footer>
+
+<!-- face-api (vladmandic fork: ships models in the package, loadable from CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
+<script>
+/* ============================================================================
+   DatePe Profile Photo Analyzer
+   ----------------------------------------------------------------------------
+   Design idea (defend this in the call):
+   - We DO NOT "ask an AI to rate the person". We measure objective PHOTO signals
+     (lighting, sharpness, resolution, framing, face size/position, background
+     busyness, one-vs-many faces, eyes covered, expression) and combine them with
+     a transparent weighted rubric that WE control. The face model only tells us
+     WHERE a face is and whether eyes/expression are visible - never who someone
+     is. No face recognition, no identity, no demographics.
+   - Every number below is editable. The scoring lives in one function,
+     computeScore(), so a weight can be changed live in under a minute.
+============================================================================ */
+
+const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/";
+let modelsReady = false;
+let faceApiAvailable = typeof faceapi !== "undefined";
+
+/* ---- WEIGHTS: these sum to 100 and define the rubric. Easy to tweak live. ---- */
+const WEIGHTS = {
+  faceClarity:   25,  // is there exactly one clear, confidently-detected face
+  faceFraming:   15,  // does the face fill a sensible share of the frame
+  lighting:      18,  // brightness in a good range, not clipped dark/bright
+  sharpness:     15,  // not blurry (variance-of-Laplacian proxy)
+  resolution:     8,  // enough pixels, portrait-friendly shape
+  composition:    9,  // face reasonably centered with headroom
+  background:    10   // background not too busy/distracting
+};
+
+/* ---------------------------------------------------------------------------
+   IMAGE SIGNAL MEASUREMENTS (plain pixel math - no AI needed for these)
+--------------------------------------------------------------------------- */
+function getImageData(img, maxW){
+  const scale = Math.min(1, maxW / img.naturalWidth);
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const c = document.createElement("canvas"); c.width=w; c.height=h;
+  const ctx = c.getContext("2d", {willReadFrequently:true});
+  ctx.drawImage(img,0,0,w,h);
+  return {data: ctx.getImageData(0,0,w,h), w, h};
+}
+
+// Mean luminance (0-255) + % of clipped dark/bright pixels
+function measureLighting(px){
+  const d = px.data.data; let sum=0, dark=0, bright=0, n=d.length/4;
+  for(let i=0;i<d.length;i+=4){
+    const l = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+    sum+=l; if(l<25) dark++; if(l>245) bright++;
+  }
+  return {mean:sum/n, darkPct:dark/n*100, brightPct:bright/n*100};
+}
+
+// Contrast = standard deviation of luminance
+function measureContrast(px){
+  const d=px.data.data; let sum=0,n=d.length/4,vals=new Float32Array(n),k=0;
+  for(let i=0;i<d.length;i+=4){const l=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];vals[k++]=l;sum+=l;}
+  const m=sum/n; let v=0; for(let i=0;i<n;i++){const dd=vals[i]-m; v+=dd*dd;}
+  return Math.sqrt(v/n);
+}
+
+// Blur proxy: variance of a Laplacian over the grayscale image. Low => blurry.
+function measureSharpness(px){
+  const {data,width:w,height:h}=px.data;
+  const gray=new Float32Array(w*h);
+  for(let i=0,j=0;i<data.length;i+=4,j++) gray[j]=0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
+  let sum=0,sum2=0,n=0;
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+    const i=y*w+x;
+    const lap = -4*gray[i] + gray[i-1] + gray[i+1] + gray[i-w] + gray[i+w];
+    sum+=lap; sum2+=lap*lap; n++;
+  }
+  const mean=sum/n; return sum2/n - mean*mean; // variance
+}
+
+// Background busyness: average edge strength OUTSIDE the face box (0..~)
+function measureBackgroundBusy(px, faceBox){
+  const {data,width:w,height:h}=px.data;
+  const gray=new Float32Array(w*h);
+  for(let i=0,j=0;i<data.length;i+=4,j++) gray[j]=0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
+  let sum=0,n=0;
+  const fb = faceBox ? {
+    x0:faceBox.x/px.scaleX, y0:faceBox.y/px.scaleY,
+    x1:(faceBox.x+faceBox.width)/px.scaleX, y1:(faceBox.y+faceBox.height)/px.scaleY
+  } : null;
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+    if(fb && x>=fb.x0 && x<=fb.x1 && y>=fb.y0 && y<=fb.y1) continue; // skip face region
+    const i=y*w+x;
+    const gx=gray[i+1]-gray[i-1], gy=gray[i+w]-gray[i-w];
+    sum+=Math.sqrt(gx*gx+gy*gy); n++;
+  }
+  return n? sum/n : 0;
+}
+
+// Authenticity / "is this a real photo?" heuristic.
+// Real photos have LOTS of distinct colours and smooth tonal variation.
+// Drawings, cartoons, logos, screenshots and many graphics have few colours
+// and large perfectly-flat areas. This is a heuristic, not proof.
+function measureAuthenticity(px){
+  const {data,width:w,height:h}=px.data;
+  const buckets=new Set(); let flat=0,n=0;
+  const gray=new Float32Array(w*h);
+  for(let i=0,j=0;i<data.length;i+=4,j++){
+    // quantise to 4 bits/channel -> up to 4096 colour buckets
+    buckets.add(((data[i]>>4)<<8)|((data[i+1]>>4)<<4)|(data[i+2]>>4));
+    gray[j]=0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
+  }
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+    const i=y*w+x;
+    const g=Math.abs(gray[i]-gray[i-1])+Math.abs(gray[i]-gray[i-w]);
+    if(g<2) flat++; n++;                  // near-zero local change = perfectly flat
+  }
+  const distinct=buckets.size;
+  const flatPct=flat/n*100;
+  // "looks like a real photo" confidence 0..1
+  const colorRich=clampA(distinct/1200,0,1);          // ~1200+ buckets reads as photographic
+  const notTooFlat=clampA(1-(flatPct-35)/50,0,1);     // >35% flat starts to look graphic
+  const photoLikelihood=clampA(colorRich*0.7+notTooFlat*0.3,0,1);
+  return {distinct, flatPct, photoLikelihood};
+}
+function clampA(v,a,b){return Math.max(a,Math.min(b,v));}
+
+/* ---------------------------------------------------------------------------
+   FACE SIGNALS (detection only - never recognition)
+--------------------------------------------------------------------------- */
+async function detectFaces(img){
+  if(!faceApiAvailable || !modelsReady) return {available:false, faces:[]};
+  const opts = new faceapi.TinyFaceDetectorOptions({inputSize:416, scoreThreshold:0.4});
+  const res = await faceapi.detectAllFaces(img, opts)
+                 .withFaceLandmarks()
+                 .withFaceExpressions();
+  return {available:true, faces:res};
+}
+
+// Eye openness via Eye Aspect Ratio from 68-landmarks. Used as a soft
+// "eyes visible / not covered" + "awake, engaged" signal.
+function eyeAspectRatio(pts){
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const ear=(e)=>(dist(e[1],e[5])+dist(e[2],e[4]))/(2*dist(e[0],e[3]));
+  try{
+    const l=pts.getLeftEye(), r=pts.getRightEye();
+    return (ear(l)+ear(r))/2;
+  }catch(e){ return null; }
+}
+
+/* ---------------------------------------------------------------------------
+   SCORING  —  the heart of the tool. One function, fully transparent.
+--------------------------------------------------------------------------- */
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+// map x in [lo,hi] linearly to [0,1]
+function ramp(x,lo,hi){return clamp((x-lo)/(hi-lo),0,1);}
+// bell: best near `peak`, falls off over `spread`
+function bell(x,peak,spread){const d=(x-peak)/spread; return clamp(1-d*d,0,1);}
+
+function computeScore(S){
+  // S = measured signals. Each sub-score is 0..1, then weighted.
+  const f = {};
+  const flags = [];
+  const notes = {strength:[], weakness:[], improve:[]};
+
+  /* --- Authenticity: does this even look like a real photo of a person? --- */
+  // Soft (looks graphic-ish) vs strong (clearly not a photo) signal.
+  const notPhotoStrong = S.photoLikelihood != null && S.photoLikelihood < 0.25;
+  const notPhotoSoft   = S.photoLikelihood != null && S.photoLikelihood < 0.45 && !notPhotoStrong;
+  if(notPhotoStrong){
+    flags.push({t:"Doesn't look like a real photo", bad:true});
+    notes.weakness.push("This doesn't look like a real photograph — it reads as a drawing, cartoon, screenshot, logo or graphic ("+S.distinctColors+" distinct colours, "+S.flatPct.toFixed(0)+"% flat areas).");
+    notes.improve.push("Upload a real, recent photo of yourself taken with a camera or phone — not an avatar, illustration, meme or screenshot.");
+  } else if(notPhotoSoft){
+    flags.push({t:"Possibly not a real photo", bad:true});
+    notes.weakness.push("Parts of this look more like a graphic than a real photo. If this is edited heavily, a cartoon, or AI-generated, it may not feel authentic.");
+    notes.improve.push("Use an unedited, recent photo of yourself so your profile looks genuine.");
+  }
+
+  /* --- Face clarity (one clear face?) --- */
+  if(!S.faceAvailable){
+    f.faceClarity = 0.45;                 // model unavailable: neutral, don't punish hard
+  } else if(S.faceCount === 0){
+    f.faceClarity = 0.05;
+    if(notPhotoStrong){
+      flags.push({t:"No face — looks like an object/graphic", bad:true});
+      notes.weakness.push("No face was found, and the image looks like an object, scene or graphic rather than a photo of a person.");
+    } else {
+      flags.push({t:"No clear face detected", bad:true});
+      notes.weakness.push("No clearly visible face was detected — this looks like an object or scene, not a photo of a person. A dating profile photo must clearly show your face.");
+    }
+    notes.improve.push("Use a photo where your face is clearly visible, well-lit and facing the camera.");
+  } else if(S.faceCount > 1){
+    f.faceClarity = 0.5; flags.push({t:S.faceCount+" faces (group photo)", bad:true});
+    notes.weakness.push("This looks like a group photo ("+S.faceCount+" faces). For a main profile photo, viewers should instantly know which person is you.");
+    notes.improve.push("Use a solo photo as your main picture. Save group shots for later slots.");
+  } else {
+    f.faceClarity = clamp(0.55 + S.faceScore*0.45, 0, 1); // detector confidence
+    notes.strength.push("One clear, single face detected — exactly what a main profile photo needs.");
+  }
+
+  /* --- Face framing (share of frame) --- */
+  // ideal face area ~ 12%-45% of the frame. Too small = distant; too big = extreme close-up.
+  if(S.faceCount === 1){
+    const a = S.faceAreaPct;
+    f.faceFraming = Math.max(bell(a, 26, 22), a>=12&&a<=45?0.85:0);
+    if(a < 10){ notes.weakness.push("Your face is small in the frame ("+a.toFixed(0)+"% of the photo) — you read as distant."); notes.improve.push("Crop in or stand closer so your head and shoulders fill more of the frame."); }
+    else if(a > 55){ notes.weakness.push("This is a very tight close-up ("+a.toFixed(0)+"% of the frame), which can feel intense."); notes.improve.push("Pull back a little to a head-and-shoulders framing."); }
+    else { notes.strength.push("Good framing — your face fills a comfortable share of the photo."); }
+  } else {
+    f.faceFraming = S.faceAvailable ? 0.3 : 0.5;
+  }
+
+  /* --- Lighting --- */
+  // ideal mean luminance ~ 110-175. Penalize clipping.
+  let light = bell(S.mean, 140, 70);
+  light -= clamp(S.darkPct/20,0,0.4) + clamp(S.brightPct/20,0,0.4);
+  f.lighting = clamp(light,0,1);
+  if(S.mean < 80){ notes.weakness.push("The photo is quite dark (brightness "+S.mean.toFixed(0)+"/255)."); notes.improve.push("Shoot facing a window or go outside in soft daylight; avoid dim indoor light."); }
+  else if(S.mean > 200 || S.brightPct>8){ notes.weakness.push("The photo is overexposed / blown out in places."); notes.improve.push("Avoid harsh direct sun or bright backlight; shaded, even light is more flattering."); }
+  else { notes.strength.push("Lighting is in a good, even range."); }
+
+  /* --- Sharpness --- */
+  // Laplacian variance: <80 blurry, >400 crisp (scaled image). Thresholds are tunable.
+  f.sharpness = ramp(S.sharp, 60, 420);
+  if(S.sharp < 80){ notes.weakness.push("The image looks soft or blurry (sharpness index "+S.sharp.toFixed(0)+")."); notes.improve.push("Hold the camera steady or use a timer/tripod, and make sure the lens is clean and focused on your face."); }
+  else { notes.strength.push("The photo is sharp and in focus."); }
+
+  /* --- Resolution --- */
+  const mp = S.width*S.height/1e6;
+  let resS = ramp(Math.min(S.width,S.height), 400, 900);          // short side
+  const ar = S.height/S.width;
+  resS = clamp(resS * (ar>=1.0 && ar<=1.6 ? 1 : 0.8), 0, 1);      // portrait-ish bonus
+  f.resolution = resS;
+  if(Math.min(S.width,S.height) < 400){ notes.weakness.push("Resolution is low ("+S.width+"×"+S.height+"), so it may look pixelated."); notes.improve.push("Upload a higher-resolution version — at least 600px on the short side."); }
+  if(ar < 1.0){ notes.improve.push("A vertical (portrait) crop usually fills a dating card better than a wide landscape one."); }
+
+  /* --- Composition (centering + headroom) --- */
+  if(S.faceCount===1){
+    const cx = S.faceCenterX, cy = S.faceCenterY; // 0..1
+    const centerScore = bell(cx,0.5,0.45);
+    const headroom = bell(cy,0.42,0.4);           // face slightly above middle is natural
+    f.composition = clamp((centerScore*0.6 + headroom*0.4),0,1);
+    if(cy>0.7){ notes.improve.push("Leave a little headroom — your face sits low in the frame."); }
+  } else { f.composition = 0.5; }
+
+  /* --- Background --- */
+  // lower edge density outside face = cleaner background. ~>18 busy, <8 clean (tunable)
+  if(S.bgBusy!=null){
+    f.background = clamp(1 - ramp(S.bgBusy, 8, 24), 0, 1);
+    if(S.bgBusy>20){ notes.weakness.push("The background looks busy/cluttered, which pulls attention away from you."); notes.improve.push("Pick a simpler background — a plain wall, greenery, or soft blur."); }
+    else { notes.strength.push("Clean, non-distracting background."); }
+  } else { f.background = 0.6; }
+
+  /* --- Soft flags that adjust the final score (not part of the 100 weights) --- */
+  let penalty = 0;
+  if(S.faceCount===1 && S.ear!=null){
+    if(S.ear < 0.15){ flags.push({t:"Eyes look closed/covered", bad:true}); penalty += 0.6;
+      notes.weakness.push("Eyes appear closed or covered (possible sunglasses).");
+      notes.improve.push("Show your eyes clearly and look toward the camera — eye contact is one of the strongest likeability signals."); }
+  }
+  if(S.faceCount===1 && S.happy!=null){
+    if(S.happy > 0.6){ flags.push({t:"Genuine smile", bad:false}); penalty -= 0.4;
+      notes.strength.push("Warm, genuine expression — this reads as approachable."); }
+    else if(S.happy < 0.1 && S.neutralHigh){ notes.improve.push("A relaxed, genuine smile tends to lift likeability — try one friendly shot."); }
+  }
+
+  /* --- Combine weighted factors into 0..10 --- */
+  let total = 0;
+  for(const k in WEIGHTS) total += (f[k]||0) * WEIGHTS[k];
+  let out10 = total/10;                 // 0..10
+  out10 = clamp(out10 - penalty, 0, 10);
+
+  /* --- Hard caps for safety/suitability --- */
+  if(S.faceAvailable && S.faceCount===0) out10 = Math.min(out10, 2.5);
+  if(S.faceAvailable && S.faceCount>1)   out10 = Math.min(out10, 6);
+  if(S.sharp < 45)                       out10 = Math.min(out10, 4);
+  if(notPhotoStrong)                     out10 = Math.min(out10, 2);
+  if(notPhotoSoft)                       out10 = Math.min(out10, 5);
+
+  return {score:Math.round(out10*10)/10, factors:f, flags, notes};
+}
+
+/* ---------------------------------------------------------------------------
+   ORCHESTRATION: measure -> score -> render
+--------------------------------------------------------------------------- */
+async function ensureModels(stepEl){
+  if(modelsReady || !faceApiAvailable) return;
+  try{
+    if(stepEl) stepEl.textContent = "Loading face-analysis models…";
+    await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+    await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+    await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL);
+    modelsReady = true;
+  }catch(e){
+    console.warn("Face models failed to load — falling back to pixel-only analysis.", e);
+    faceApiAvailable = false; // graceful fallback: tool still works offline
+  }
+}
+
+async function analyze(img, stepEl){
+  if(stepEl) stepEl.textContent = "Measuring lighting, sharpness and framing…";
+  const px = getImageData(img, 640);
+  px.scaleX = img.naturalWidth / px.w;   // to map face boxes (full-res) back onto scaled canvas
+  px.scaleY = img.naturalHeight / px.h;
+
+  const lighting = measureLighting(px);
+  const contrast = measureContrast(px);
+  const sharp = measureSharpness(px);
+  const auth = measureAuthenticity(px);
+
+  if(stepEl) stepEl.textContent = "Looking for a clear face…";
+  const det = await detectFaces(img);
+
+  const S = {
+    faceAvailable: det.available,
+    faceCount: det.faces.length,
+    width: img.naturalWidth, height: img.naturalHeight,
+    mean: lighting.mean, darkPct: lighting.darkPct, brightPct: lighting.brightPct,
+    contrast, sharp,
+    photoLikelihood: auth.photoLikelihood, distinctColors: auth.distinct, flatPct: auth.flatPct
+  };
+
+  let faceBox=null;
+  if(det.faces.length){
+    // dominant = largest face
+    const main = det.faces.slice().sort((a,b)=>(b.detection.box.area)-(a.detection.box.area))[0];
+    const b = main.detection.box; faceBox=b;
+    S.faceScore = main.detection.score;
+    S.faceAreaPct = (b.width*b.height)/(img.naturalWidth*img.naturalHeight)*100;
+    S.faceCenterX = (b.x + b.width/2)/img.naturalWidth;
+    S.faceCenterY = (b.y + b.height/2)/img.naturalHeight;
+    S.ear = main.landmarks ? eyeAspectRatio(main.landmarks) : null;
+    if(main.expressions){
+      S.happy = main.expressions.happy;
+      S.neutralHigh = main.expressions.neutral > 0.6;
+    }
+  }
+
+  S.bgBusy = measureBackgroundBusy(px, faceBox);
+
+  const scored = computeScore(S);
+  return {S, ...scored};
+}
+
+/* ---------------------------------------------------------------------------
+   RENDER
+--------------------------------------------------------------------------- */
+const FACTOR_LABELS = {
+  faceClarity:"Face visibility & clarity", faceFraming:"Face size & framing",
+  lighting:"Lighting & exposure", sharpness:"Sharpness (not blurry)",
+  resolution:"Resolution & dimensions", composition:"Composition & centering",
+  background:"Background"
+};
+function barClass(v){ return v>=0.7?"good":v>=0.45?"warn":"bad"; }
+
+function verdictFor(score, S){
+  if(S.photoLikelihood != null && S.photoLikelihood < 0.25) return {cls:"bad", txt:"❌ Not a real photo of a person"};
+  if(S.faceAvailable && S.faceCount===0) return {cls:"bad", txt:"❌ Not suitable — no clear face"};
+  if(score>=7.5) return {cls:"good", txt:"✅ Great — suitable for your profile"};
+  if(score>=5.5) return {cls:"good", txt:"✅ Suitable — with a few easy wins"};
+  if(score>=4)   return {cls:"warn", txt:"⚠️ Usable, but better options exist"};
+  return {cls:"bad", txt:"❌ Not recommended as a main photo"};
+}
+
+function render(res, imgURL){
+  const {S, score, factors, flags, notes} = res;
+  document.getElementById("preview").src = imgURL;
+  document.getElementById("scoreNum").textContent = score.toFixed(1);
+
+  const ring = document.getElementById("ringFill");
+  const circ = 2*Math.PI*52;
+  ring.style.strokeDasharray = circ;
+  ring.style.strokeDashoffset = circ*(1 - score/10);
+  ring.setAttribute("stroke", score>=7?"#1aa06d":score>=5?"#e0922f":"#d6413f");
+
+  const v = verdictFor(score,S);
+  const vEl=document.getElementById("verdict"); vEl.className="verdict "+v.cls; vEl.textContent=v.txt;
+  document.getElementById("scoreOneLine").textContent =
+    score>=7 ? "This photo works well as a dating profile picture."
+    : score>=5 ? "A solid photo — small changes can push it higher."
+    : "A few clear problems are holding this photo back.";
+
+  const flagsEl=document.getElementById("flags"); flagsEl.innerHTML="";
+  flags.forEach(fl=>{const s=document.createElement("span"); s.className="pill "+(fl.bad?"flag":"ok"); s.textContent=(fl.bad?"⚑ ":"✓ ")+fl.t; flagsEl.appendChild(s);});
+
+  const fb=document.getElementById("factorBars"); fb.innerHTML="";
+  for(const k in WEIGHTS){
+    const v01=factors[k]||0; const cls=barClass(v01);
+    fb.insertAdjacentHTML("beforeend",
+      `<div class="factor"><div class="top"><span>${FACTOR_LABELS[k]}</span>
+       <span class="val">${Math.round(v01*100)}% · weight ${WEIGHTS[k]}</span></div>
+       <div class="bar"><i class="${cls}" style="width:${Math.round(v01*100)}%"></i></div></div>`);
+  }
+
+  const reasons=document.getElementById("reasons"); reasons.innerHTML="";
+  const strengths = notes.strength.length? "Strengths: " : "";
+  notes.strength.forEach(t=>reasons.insertAdjacentHTML("beforeend",`<li>👍 ${t}</li>`));
+  notes.weakness.forEach(t=>reasons.insertAdjacentHTML("beforeend",`<li>👎 ${t}</li>`));
+  if(!notes.strength.length && !notes.weakness.length) reasons.innerHTML="<li>Balanced photo with no strong signals either way.</li>";
+
+  const improve=document.getElementById("improve"); improve.innerHTML="";
+  const seen=new Set();
+  notes.improve.forEach(t=>{ if(!seen.has(t)){seen.add(t); improve.insertAdjacentHTML("beforeend",`<li>→ ${t}</li>`);} });
+  if(!improve.children.length) improve.innerHTML="<li>This photo is already strong — keep it as a main option.</li>";
+
+  document.getElementById("fairness").innerHTML =
+    "<b>Fairness &amp; privacy:</b> this score rates photo quality and presentation only — lighting, sharpness, framing, background and whether a face is clearly visible. "+
+    "It is <b>not</b> a judgement of a person's looks, attractiveness, gender, age, skin tone or background. "+
+    (S.faceAvailable
+      ? "The face model is used only to locate a face and check that eyes/expression are visible — never to recognise or identify anyone."
+      : "Face models were unavailable, so this ran on pixel-quality signals only (lighting, sharpness, resolution, background).");
+
+  // store a plain-text report for copy
+  window.__report = textReport(res);
+
+  document.getElementById("result").classList.add("show");
+}
+
+function textReport(res){
+  const {S,score,notes}=res;
+  const v=verdictFor(score,S);
+  let t = "DatePe Profile Photo Analyzer — Report\n";
+  t+= "=======================================\n";
+  t+= "Verdict: "+v.txt.replace(/[^\x00-\x7F]/g,"").trim()+"\n";
+  t+= "Likeability rating: "+score.toFixed(1)+"/10\n\n";
+  t+= "Why this score:\n";
+  notes.strength.forEach(s=>t+="  + "+s+"\n");
+  notes.weakness.forEach(s=>t+="  - "+s+"\n");
+  t+= "\nHow to improve it:\n";
+  const seen=new Set(); notes.improve.forEach(s=>{if(!seen.has(s)){seen.add(s);t+="  * "+s+"\n";}});
+  t+= "\nMeasured signals: brightness "+S.mean.toFixed(0)+"/255, sharpness "+S.sharp.toFixed(0)+
+      ", resolution "+S.width+"x"+S.height+(S.faceAreaPct?(", face "+S.faceAreaPct.toFixed(0)+"% of frame"):"")+".\n";
+  t+= "\nNote: rates photo quality & presentation only — not a person's looks or identity. No face recognition used.\n";
+  return t;
+}
+
+/* ---------------------------------------------------------------------------
+   UI WIRING — single mode
+--------------------------------------------------------------------------- */
+const drop=document.getElementById("drop"), fileInput=document.getElementById("file");
+const loading=document.getElementById("loading"), steps=document.getElementById("steps");
+const uploadCard=document.getElementById("uploadCard"), result=document.getElementById("result");
+
+["dragenter","dragover"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add("drag");}));
+["dragleave","drop"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove("drag");}));
+drop.addEventListener("drop",ev=>{ if(ev.dataTransfer.files[0]) handleFile(ev.dataTransfer.files[0]); });
+fileInput.addEventListener("change",e=>{ if(e.target.files[0]) handleFile(e.target.files[0]); });
+
+async function handleFile(file){
+  if(!file.type.startsWith("image/")){ alert("Please choose an image file (JPG or PNG)."); return; }
+  result.classList.remove("show");
+  uploadCard.style.display="none";
+  loading.classList.add("show");
+  await ensureModels(steps);
+  const url=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=async()=>{
+    try{
+      const res=await analyze(img, steps);
+      loading.classList.remove("show");
+      render(res,url);
+    }catch(err){
+      console.error(err);
+      loading.classList.remove("show");
+      uploadCard.style.display="block";
+      alert("Sorry — something went wrong analyzing that image. Please try another photo.");
+    }
+  };
+  img.onerror=()=>{ loading.classList.remove("show"); uploadCard.style.display="block"; alert("Could not read that image."); };
+  img.src=url;
+}
+
+document.getElementById("again").addEventListener("click",()=>{
+  result.classList.remove("show"); uploadCard.style.display="block"; fileInput.value="";
+});
+document.getElementById("copyReport").addEventListener("click",()=>{
+  if(window.__report) navigator.clipboard.writeText(window.__report)
+    .then(()=>{const b=document.getElementById("copyReport");b.textContent="Copied ✓";setTimeout(()=>b.textContent="Copy text report",1500);});
+});
+
+/* ---------------------------------------------------------------------------
+   UI WIRING — bonus / compare mode
+--------------------------------------------------------------------------- */
+const tabSingle=document.getElementById("tabSingle"), tabMulti=document.getElementById("tabMulti");
+const singleSec=document.getElementById("single"), multiSec=document.getElementById("multi");
+tabSingle.addEventListener("click",()=>{tabSingle.classList.add("active");tabMulti.classList.remove("active");singleSec.classList.remove("hidden");multiSec.classList.add("hidden");});
+tabMulti.addEventListener("click",()=>{tabMulti.classList.add("active");tabSingle.classList.remove("active");multiSec.classList.remove("hidden");singleSec.classList.add("hidden");});
+
+const mdrop=document.getElementById("mdrop"), mfile=document.getElementById("mfile");
+const mloading=document.getElementById("mloading"), msteps=document.getElementById("msteps");
+const rankedEl=document.getElementById("ranked"), mbtns=document.getElementById("mbtns");
+
+["dragenter","dragover"].forEach(e=>mdrop.addEventListener(e,ev=>{ev.preventDefault();mdrop.classList.add("drag");}));
+["dragleave","drop"].forEach(e=>mdrop.addEventListener(e,ev=>{ev.preventDefault();mdrop.classList.remove("drag");}));
+mdrop.addEventListener("drop",ev=>{ev.preventDefault(); if(ev.dataTransfer.files.length) handleMulti(ev.dataTransfer.files);});
+mfile.addEventListener("change",e=>{ if(e.target.files.length) handleMulti(e.target.files); });
+
+async function handleMulti(fileList){
+  const files=[...fileList].filter(f=>f.type.startsWith("image/")).slice(0,3);
+  if(!files.length){alert("Please choose up to 3 image files.");return;}
+  rankedEl.innerHTML=""; mbtns.style.display="none"; mloading.classList.add("show");
+  await ensureModels(msteps);
+  const results=[];
+  for(let i=0;i<files.length;i++){
+    msteps.textContent=`Analyzing photo ${i+1} of ${files.length}…`;
+    const url=URL.createObjectURL(files[i]);
+    const img=await loadImage(url);
+    const res=await analyze(img,msteps);
+    results.push({url, res, name:files[i].name});
+  }
+  results.sort((a,b)=>b.res.score-a.res.score);
+  mloading.classList.remove("show");
+  results.forEach((r,idx)=>{
+    const topReason = r.res.notes.strength[0] || r.res.notes.weakness[0] || "Balanced photo.";
+    rankedEl.insertAdjacentHTML("beforeend",
+      `<div class="item">
+        <div class="rank">#${idx+1}</div>
+        <img src="${r.url}" alt="">
+        <div>
+          <div class="mini-score">${r.res.score.toFixed(1)}/10</div>
+          <small>${escapeHtml(topReason)}</small>
+        </div>
+      </div>`);
+  });
+  mbtns.style.display="flex";
+}
+document.getElementById("magain").addEventListener("click",()=>{rankedEl.innerHTML="";mbtns.style.display="none";mfile.value="";});
+
+function loadImage(url){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});}
+function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+</script>
+</body>
+</html>
